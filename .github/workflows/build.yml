@@ -1,0 +1,91 @@
+name: Build NetPulse VM
+
+on:
+  workflow_dispatch:
+    inputs:
+      kernel_version:
+        description: "Linux kernel version (from kernel.org)"
+        required: false
+        default: "7.3.11"
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths:
+      - "build.py"
+      - "rootfs/**"
+      - "kernel/**"
+      - "run-qemu.sh"
+      - ".github/workflows/build.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gcc-aarch64-linux-gnu bc bison flex libssl-dev libelf-dev \
+            make xz-utils curl python3 qemu-system-arm
+
+      - name: Build slim arm64 kernel
+        id: kernel
+        run: |
+          KVER="${{ github.event.inputs.kernel_version || '7.3.11' }}"
+          bash kernel/build-kernel.sh "$KVER"
+          echo "release=$(cat build/kernel/kernelrelease)" >> "$GITHUB_OUTPUT"
+
+      - name: Assemble rootfs initramfs
+        run: |
+          python3 build.py --kernel-image build/kernel/Image \
+            --kver "${{ steps.kernel.outputs.release }}" --out dist
+
+      - name: Smoke test in QEMU (selftest)
+        run: |
+          set -o pipefail
+          timeout 240 qemu-system-aarch64 \
+            -M virt -cpu max,sve=off -smp 2 -m 512 -nographic -no-reboot \
+            -kernel dist/Image -initrd dist/rootfs.cpio.gz \
+            -append "console=ttyAMA0 loglevel=4 net.ifnames=0 rdinit=/init np.selftest=1" \
+            -netdev user,id=net0 -device virtio-net-pci,netdev=net0,romfile= \
+            -device qemu-xhci,id=usbhc0,p2=8,p3=8 -device virtio-rng-pci \
+            | tee smoke.log
+          grep -q "SELFTEST RESULT PASS" smoke.log
+
+      - name: Package
+        run: |
+          KREL="${{ steps.kernel.outputs.release }}"
+          cp run-qemu.sh dist/
+          (cd dist && sha256sum Image rootfs.cpio.gz > SHA256SUMS)
+          tar -czf "netpulse-vm-${KREL}.tar.gz" -C dist \
+            Image rootfs.cpio.gz run-qemu.sh vm-info.json SHA256SUMS
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: netpulse-vm-${{ steps.kernel.outputs.release }}
+          path: |
+            dist/Image
+            dist/rootfs.cpio.gz
+            dist/vm-info.json
+            dist/SHA256SUMS
+            netpulse-vm-${{ steps.kernel.outputs.release }}.tar.gz
+
+      - name: Publish GitHub Release
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          KREL="${{ steps.kernel.outputs.release }}"
+          TAG="vm-${KREL}"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "NetPulse VM ${KREL}" \
+              --notes "Minimal arm64 Linux ${KREL} guest (built-in virtio/USB-NIC drivers) + Alpine network-ops rootfs."
+          fi
+          gh release upload "$TAG" \
+            dist/Image dist/rootfs.cpio.gz dist/run-qemu.sh dist/vm-info.json dist/SHA256SUMS \
+            "netpulse-vm-${KREL}.tar.gz" --clobber

@@ -1,0 +1,9 @@
+out/
+.cache/
+build/
+dist/
+*.log
+qmp.sock
+*.part
+test_key*
+__pycache__/
