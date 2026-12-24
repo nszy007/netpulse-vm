@@ -33,7 +33,7 @@ drv_ok() {
   grep -q "^$1 " /proc/modules 2>/dev/null && return 0
   return 1
 }
-for pair in "virtio_pci:virtio-pci" "virtio_net:virtio_net" "virtio_blk:virtio_blk" \
+for pair in "virtio_pci:virtio*" "virtio_net:virtio_net" "virtio_blk:virtio_blk" \
             "xhci_hcd:xhci_hcd" "usbcore:usb" "r8152:r8152" "ax88179_178a:ax88179_178a" \
             "asix:asix" "cdc_ether:cdc_ether" "cdc_ncm:cdc_ncm" "lan78xx:lan78xx" \
             "smsc95xx:smsc95xx" "9pnet_virtio:9pnet_virtio"; do
