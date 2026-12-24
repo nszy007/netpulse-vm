@@ -27,9 +27,9 @@ cat /proc/modules 2>/dev/null | awk '{print "SELFTEST mod " $1 " (" $3 " bytes, 
 # Drivers may be loadable modules or built into the Image; either way they register
 # a sysfs driver directory (built-in ones too).
 drv_ok() {
-  [ -e "/sys/bus/pci/drivers/$1" ] && return 0
-  [ -e "/sys/bus/virtio/drivers/$1" ] && return 0
-  [ -d "/sys/bus/usb/drivers/$1" ] && return 0
+  for d in /sys/bus/pci/drivers/$1 /sys/bus/virtio/drivers/$1 /sys/bus/usb/drivers/$1; do
+    [ -e "$d" ] && return 0
+  done
   grep -q "^$1 " /proc/modules 2>/dev/null && return 0
   return 1
 }
