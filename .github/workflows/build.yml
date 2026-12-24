@@ -76,7 +76,6 @@ jobs:
             netpulse-vm-${{ steps.kernel.outputs.release }}.tar.gz
 
       - name: Publish GitHub Release
-        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
