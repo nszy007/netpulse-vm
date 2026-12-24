@@ -46,7 +46,7 @@ check_drv virtio_blk      /sys/bus/virtio/drivers/virtio_blk
 check_drv virtio_rng      /sys/bus/virtio/drivers/virtio_rng
 check_drv 9pnet_virtio    /sys/bus/virtio/drivers/9pnet_virtio
 check_drv xhci_hcd        /sys/bus/pci/drivers/xhci_hcd
-check_drv usbnet          /sys/bus/usb/drivers/usbnet
+# note: usbnet itself registers no usb_driver in this kernel; concrete NIC drivers do.
 check_drv r8152           /sys/bus/usb/drivers/r8152
 check_drv ax88179_178a    /sys/bus/usb/drivers/ax88179_178a
 check_drv asix            /sys/bus/usb/drivers/asix
