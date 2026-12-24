@@ -17,6 +17,8 @@ initramfs，随后在 QEMU 中跑自检（`SELFTEST RESULT PASS`），最后发�
 | --- | --- |
 | `Image` | 精简 arm64 内核（~7.3.11，virtio + USB 网卡驱动内建） |
 | `rootfs.cpio.gz` | initramfs：busybox + 网络运维工具链 + 内核模块（如有） |
+| `qemu-system-aarch64` | Android arm64 可用的 QEMU 二进制（依赖仅 libslirp.so + 系统库；App 侧重命名为 jniLibs 的 `libqemu.so`） |
+| `libslirp.so` | QEMU user-mode 网络（`-netdev user,hostfwd=...`）依赖库 |
 | `vm-info.json` | 构建清单（内核版本、包列表、模块、大小） |
 | `SHA256SUMS` | 校验和 |
 | `netpulse-vm-<ver>.tar.gz` | 以上文件 + `run-qemu.sh` 的打包 |
@@ -73,6 +75,9 @@ Windows 下：`.\run-qemu.ps1`（自动查找 `C:\msys64\ucrt64\bin\qemu-system-
 
 ## 与 Android App 集成
 
+> 已在 `nszy007/nettools` 中落地：`GuestVmManager` / `QmpClient` / `GuestSshClient` / `UsbGuestPassthrough` / `GuestVmService`，
+> `RootToolchain` 双后端（本地 su / guest SSH），`app/build.gradle.kts` 的 `fetchGuestVmAssets` 任务自动下载本仓库 Release 资产。
+
 1. App 内置（或首次解压）`qemu-system-aarch64` 二进制（放 `jniLibs` 以绕过 Android 10+ W^X），
    以及 Release 里的 `Image` + `rootfs.cpio.gz`（约 40–60MB，按需下载/内置）。
 2. 启动参数与 `run-qemu.sh` 一致，关键点：
@@ -108,4 +113,6 @@ run-qemu.sh / run-qemu.ps1     # 启动脚本
 ## 许可与注意
 
 - QEMU 为 GPLv2，若随 App 分发二进制需履行 GPL 义务；Alpine 软件包各自遵循其许可。
-- 架构参考了 `zalexdev/strykerapp`（GPLv3）的 rootless QEMU + QMP USB 直通思路，未复用其代码。
+- 当前 Release 中的 `qemu-system-aarch64` / `libslirp.so` 取自 `zalexdev/strykerapp` 的 rootless 资产（QEMU 11.1.4，GPLv2；项目 GPLv3），
+  仅作开发阶段镜像；后续可改为在本仓库 CI 中从 QEMU 源码交叉编译 Android arm64 版本。
+- 架构参考了 `zalexdev/strykerapp`（GPLv3）的 rootless QEMU + QMP USB 直通思路，未复用其 Java 代码。
