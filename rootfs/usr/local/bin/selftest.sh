@@ -25,29 +25,44 @@ echo "SELFTEST -- loaded modules --"
 cat /proc/modules 2>/dev/null | awk '{print "SELFTEST mod " $1 " (" $3 " bytes, used " $4 ")"}'
 
 # Drivers may be loadable modules or built into the Image; either way they register
-# a sysfs driver directory (built-in ones too).
+# an exact sysfs driver directory (built-in ones too).  Check exact paths — a glob
+# like virtio* would falsely match /sys/bus/virtio/drivers/virtio_net.
 drv_ok() {
-  for d in /sys/bus/pci/drivers/$1 /sys/bus/virtio/drivers/$1 /sys/bus/usb/drivers/$1; do
-    [ -e "$d" ] && return 0
-  done
-  grep -q "^$1 " /proc/modules 2>/dev/null && return 0
+  [ -e "$1" ] && return 0
+  grep -q "^${2:-x} " /proc/modules 2>/dev/null && return 0
   return 1
 }
-for pair in "virtio_pci:virtio*" "virtio_net:virtio_net" "virtio_blk:virtio_blk" \
-            "xhci_hcd:xhci_hcd" "usbcore:usb" "r8152:r8152" "ax88179_178a:ax88179_178a" \
-            "asix:asix" "cdc_ether:cdc_ether" "cdc_ncm:cdc_ncm" "lan78xx:lan78xx" \
-            "smsc95xx:smsc95xx" "9pnet_virtio:9pnet_virtio"; do
-  name=${pair%%:*}; drv=${pair##*:}
-  if drv_ok "$drv"; then
-    echo "SELFTEST OK   driver $name"
+check_drv() {
+  if drv_ok "$2" "$1"; then
+    echo "SELFTEST OK   driver $1"
   else
-    echo "SELFTEST FAIL driver $name"
+    echo "SELFTEST FAIL driver $1 ($2 missing)"
     fail=1
   fi
-done
+}
+check_drv virtio-pci      /sys/bus/pci/drivers/virtio-pci
+check_drv virtio_net      /sys/bus/virtio/drivers/virtio_net
+check_drv virtio_blk      /sys/bus/virtio/drivers/virtio_blk
+check_drv virtio_rng      /sys/bus/virtio/drivers/virtio_rng
+check_drv 9pnet_virtio    /sys/bus/virtio/drivers/9pnet_virtio
+check_drv xhci_hcd        /sys/bus/pci/drivers/xhci_hcd
+check_drv usbnet          /sys/bus/usb/drivers/usbnet
+check_drv r8152           /sys/bus/usb/drivers/r8152
+check_drv ax88179_178a    /sys/bus/usb/drivers/ax88179_178a
+check_drv asix            /sys/bus/usb/drivers/asix
+check_drv cdc_ether       /sys/bus/usb/drivers/cdc_ether
+check_drv cdc_ncm         /sys/bus/usb/drivers/cdc_ncm
+check_drv lan78xx         /sys/bus/usb/drivers/lan78xx
+check_drv smsc95xx        /sys/bus/usb/drivers/smsc95xx
 
 echo "SELFTEST -- interfaces --"
 ip -o link show 2>/dev/null | sed 's/^/SELFTEST iface /'
+if ip -o link show eth0 2>/dev/null | grep -q eth0; then
+  echo "SELFTEST OK   iface eth0"
+else
+  echo "SELFTEST FAIL iface eth0 missing (virtio-net not bound?)"
+  fail=1
+fi
 
 echo "SELFTEST -- versions --"
 echo "SELFTEST ip: $(ip -V 2>&1)"
