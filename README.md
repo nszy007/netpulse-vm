@@ -29,7 +29,7 @@ https://github.com/nszy007/netpulse-vm/releases/latest/download/Image
 https://github.com/nszy007/netpulse-vm/releases/latest/download/rootfs.cpio.gz
 ```
 
-> 仓库为私有，下载 Release 资产需要带 GitHub Token；如需 App 免鉴权直接下载可把仓库改为公开。
+> 仓库已公开，Release 资产可直接匿名下载，无需 Token（App 可直接按上述 URL 下载）。
 
 ## 快速开始
 
