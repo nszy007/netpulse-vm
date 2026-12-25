@@ -48,7 +48,14 @@ check_drv 9pnet_virtio    /sys/bus/virtio/drivers/9pnet_virtio
 check_drv xhci_hcd        /sys/bus/pci/drivers/xhci_hcd
 # note: usbnet itself registers no usb_driver in this kernel; concrete NIC drivers do.
 check_drv r8152           /sys/bus/usb/drivers/r8152
-check_drv ax88179_178a    /sys/bus/usb/drivers/ax88179_178a
+# ax88179 (mainline 7.5+ driver for AX88179/88179A/88179B/88279) registers as
+# "ax88179"; older kernels used "ax88179_178a".  Accept either.
+if [ -e /sys/bus/usb/drivers/ax88179 ] || [ -e /sys/bus/usb/drivers/ax88179_178a ]; then
+  echo "SELFTEST OK   driver ax88179"
+else
+  echo "SELFTEST FAIL driver ax88179 (missing /sys/bus/usb/drivers/ax88179)"
+  fail=1
+fi
 check_drv asix            /sys/bus/usb/drivers/asix
 check_drv cdc_ether       /sys/bus/usb/drivers/cdc_ether
 check_drv cdc_ncm         /sys/bus/usb/drivers/cdc_ncm

@@ -3,6 +3,12 @@
 #
 #   ./build-kernel.sh [KVER]
 #
+# KVER is either an upstream release (e.g. 7.3.11, fetched from kernel.org), or a
+# mainline snapshot when KERNEL_SHA is set (fetched from GitHub, e.g. master at a
+# pinned commit).  A snapshot is required for drivers that are merged after the
+# last release, such as the AX88179A/B (PHYLINK + AX88796B PHY) support that the
+# 7.3/7.4 ax88179_178a driver lacks.
+#
 # Base config: `make tinyconfig` + kernel/netpulse.fragment.config (a few hundred objects,
 # builds in a couple of minutes on a 2-vCPU runner).  Output: build/kernel/Image + kernelrelease.
 set -euo pipefail
@@ -10,26 +16,39 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/.." && pwd)
 KVER=${1:-${KVER:-7.3.11}}
+KERNEL_SHA=${KERNEL_SHA:-}
 WORK=${WORK:-$ROOT/build/kernel}
 JOBS=${JOBS:-$(nproc)}
 CROSS=${CROSS:-aarch64-linux-gnu-}
-MAJOR=${KVER%%.*}
-TARBALL="linux-${KVER}.tar.xz"
 TS() { date +%T; }
 
 mkdir -p "$WORK/src"
 cd "$WORK/src"
 
+if [ -n "$KERNEL_SHA" ]; then
+  SRC="linux-${KERNEL_SHA}"
+  TARBALL="${SRC}.tar.gz"
+  URLS=("https://codeload.github.com/torvalds/linux/tar.gz/${KERNEL_SHA}")
+  # Distinguish snapshot builds from release builds in uname/release tags.
+  export LOCALVERSION=${LOCALVERSION:--netpulse}
+else
+  MAJOR=${KVER%%.*}
+  SRC="linux-${KVER}"
+  TARBALL="${SRC}.tar.xz"
+  URLS=(
+    "https://cdn.kernel.org/pub/linux/kernel/v${MAJOR}.x/${TARBALL}"
+    "https://mirrors.edge.kernel.org/pub/linux/kernel/v${MAJOR}.x/${TARBALL}"
+    "https://mirrors.tuna.tsinghua.edu.cn/kernel/v${MAJOR}.x/${TARBALL}"
+  )
+fi
+
 if [ ! -f "$TARBALL" ]; then
   echo "[kernel $(TS)] downloading $TARBALL (jobs=$JOBS, cross=$CROSS)"
   ok=0
-  for base in \
-    "https://cdn.kernel.org/pub/linux/kernel/v${MAJOR}.x" \
-    "https://mirrors.edge.kernel.org/pub/linux/kernel/v${MAJOR}.x" \
-    "https://mirrors.tuna.tsinghua.edu.cn/kernel/v${MAJOR}.x"; do
-    echo "[kernel $(TS)] trying $base"
-    if curl -fL --retry 3 --connect-timeout 20 --max-time 900 \
-         --speed-time 30 --speed-limit 10240 -o "$TARBALL.part" "$base/$TARBALL"; then
+  for url in "${URLS[@]}"; do
+    echo "[kernel $(TS)] trying $url"
+    if curl -fL --retry 3 --connect-timeout 20 --max-time 1500 \
+         --speed-time 30 --speed-limit 10240 -o "$TARBALL.part" "$url"; then
       mv "$TARBALL.part" "$TARBALL"; ok=1; break
     fi
     rm -f "$TARBALL.part"
@@ -37,12 +56,15 @@ if [ ! -f "$TARBALL" ]; then
   [ "$ok" = 1 ] || { echo "[kernel] download failed" >&2; exit 1; }
 fi
 
-if [ ! -d "linux-${KVER}" ]; then
+if [ ! -d "$SRC" ]; then
   echo "[kernel $(TS)] extracting $TARBALL"
-  tar -xJf "$TARBALL"
+  case "$TARBALL" in
+    *.tar.gz) tar -xzf "$TARBALL" ;;
+    *) tar -xJf "$TARBALL" ;;
+  esac
 fi
 
-cd "linux-${KVER}"
+cd "$SRC"
 
 echo "[kernel $(TS)] tinyconfig + fragment"
 make ARCH=arm64 CROSS_COMPILE="$CROSS" tinyconfig
