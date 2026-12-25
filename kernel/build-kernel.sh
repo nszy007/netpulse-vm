@@ -26,14 +26,16 @@ mkdir -p "$WORK/src"
 cd "$WORK/src"
 
 if [ -n "$KERNEL_SHA" ]; then
-  TARBALL="linux-${KERNEL_SHA}.tar.gz"
+  SRC="linux-${KERNEL_SHA}"
+  TARBALL="${SRC}.tar.gz"
   # kernel.org cgit snapshot (GitHub codeload rate-limits shared CI runner IPs with HTTP 429).
   URLS=("https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/snapshot/${TARBALL}")
   # Distinguish snapshot builds from release builds in uname/release tags.
   export LOCALVERSION=${LOCALVERSION:--netpulse}
 else
   MAJOR=${KVER%%.*}
-  TARBALL="linux-${KVER}.tar.xz"
+  SRC="linux-${KVER}"
+  TARBALL="${SRC}.tar.xz"
   URLS=(
     "https://cdn.kernel.org/pub/linux/kernel/v${MAJOR}.x/${TARBALL}"
     "https://mirrors.edge.kernel.org/pub/linux/kernel/v${MAJOR}.x/${TARBALL}"
@@ -55,13 +57,16 @@ if [ ! -f "$TARBALL" ]; then
   [ "$ok" = 1 ] || { echo "[kernel] download failed" >&2; exit 1; }
 fi
 
-TOP=$(tar -tf "$TARBALL" | head -n 1 | cut -d/ -f1)
-if [ ! -d "$TOP" ]; then
-  echo "[kernel $(TS)] extracting $TARBALL -> $TOP"
+if [ ! -d "$SRC" ]; then
+  echo "[kernel $(TS)] extracting $TARBALL -> $SRC"
   tar -xf "$TARBALL"
+  if [ ! -d "$SRC" ]; then
+    for d in */; do SRC=${d%/}; break; done
+    echo "[kernel $(TS)] archive top-level dir is $SRC"
+  fi
 fi
-
-cd "$TOP"
+[ -d "$SRC" ] || { echo "[kernel] source dir not found after extract" >&2; exit 1; }
+cd "$SRC"
 
 echo "[kernel $(TS)] tinyconfig + fragment"
 make ARCH=arm64 CROSS_COMPILE="$CROSS" tinyconfig
