@@ -52,6 +52,25 @@ mount -t 9p -o trans=virtio,version=9p2000.L hostshare /mnt/host 2>/dev/null
 # root login: key (out/test_key) or password "netpulse".
 dropbear -R -p 22 -P /run/dropbear.pid 2>/dev/null
 
+# ASIX AX88179A/B USB NICs expose 3 configurations: 1 = vendor (ax88179_178a),
+# 2 = CDC-NCM, 3 = CDC-ECM.  The kernel's default pick is config 2 (non-vendor class),
+# which works as a plain NIC but does NOT answer the vendor PHY register commands used
+# by TDR/ethtool vendor paths.  Switch them to config 1 whenever they appear (also after
+# re-plug or re-passthrough while the VM is running).
+(
+  while true; do
+    for d in /sys/bus/usb/devices/*; do
+      [ -f "$d/idVendor" ] || continue
+      [ "$(cat "$d/idVendor" 2>/dev/null)" = "0b95" ] || continue
+      [ "$(cat "$d/bConfigurationValue" 2>/dev/null)" = "1" ] && continue
+      if echo 1 > "$d/bConfigurationValue" 2>/dev/null; then
+        echo "netpulse: $d switched to vendor config 1" > /dev/kmsg 2>/dev/null
+      fi
+    done
+    sleep 1
+  done
+) &
+
 # Boot smoke test (add np.selftest=1 to the kernel cmdline):
 if grep -q 'np.selftest=1' /proc/cmdline 2>/dev/null; then
   /usr/local/bin/selftest.sh
