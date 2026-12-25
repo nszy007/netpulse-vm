@@ -18,6 +18,7 @@ on:
       - "build.py"
       - "rootfs/**"
       - "kernel/**"
+      - "guest-tools/**"
       - "run-qemu.sh"
       - ".github/workflows/build.yml"
 
@@ -45,6 +46,11 @@ jobs:
         run: |
           bash kernel/build-kernel.sh "$KVER"
           echo "release=$(cat build/kernel/kernelrelease)" >> "$GITHUB_OUTPUT"
+
+      - name: Build guest helper binaries
+        run: |
+          aarch64-linux-gnu-gcc -static -O2 -Wall -Wextra -o rootfs/usr/local/bin/np-phy guest-tools/np-phy.c
+          chmod +x rootfs/usr/local/bin/np-phy rootfs/usr/local/bin/np-scan.sh
 
       - name: Assemble rootfs initramfs
         run: |

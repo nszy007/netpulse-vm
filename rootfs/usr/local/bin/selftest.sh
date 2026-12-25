@@ -62,6 +62,20 @@ check_drv cdc_ncm         /sys/bus/usb/drivers/cdc_ncm
 check_drv lan78xx         /sys/bus/usb/drivers/lan78xx
 check_drv smsc95xx        /sys/bus/usb/drivers/smsc95xx
 
+echo "SELFTEST -- guest helper tools --"
+if [ -x /usr/local/bin/np-phy ]; then
+  echo "SELFTEST OK   tool np-phy"
+else
+  echo "SELFTEST FAIL tool np-phy missing"
+  fail=1
+fi
+if [ -x /usr/local/bin/np-scan.sh ]; then
+  echo "SELFTEST OK   tool np-scan.sh"
+else
+  echo "SELFTEST FAIL tool np-scan.sh missing"
+  fail=1
+fi
+
 echo "SELFTEST -- interfaces --"
 ip -o link show 2>/dev/null | sed 's/^/SELFTEST iface /'
 if ip -o link show eth0 2>/dev/null | grep -q eth0; then
