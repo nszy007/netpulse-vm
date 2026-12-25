@@ -26,15 +26,14 @@ mkdir -p "$WORK/src"
 cd "$WORK/src"
 
 if [ -n "$KERNEL_SHA" ]; then
-  SRC="linux-${KERNEL_SHA}"
-  TARBALL="${SRC}.tar.gz"
-  URLS=("https://codeload.github.com/torvalds/linux/tar.gz/${KERNEL_SHA}")
+  TARBALL="linux-${KERNEL_SHA}.tar.gz"
+  # kernel.org cgit snapshot (GitHub codeload rate-limits shared CI runner IPs with HTTP 429).
+  URLS=("https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/snapshot/${TARBALL}")
   # Distinguish snapshot builds from release builds in uname/release tags.
   export LOCALVERSION=${LOCALVERSION:--netpulse}
 else
   MAJOR=${KVER%%.*}
-  SRC="linux-${KVER}"
-  TARBALL="${SRC}.tar.xz"
+  TARBALL="linux-${KVER}.tar.xz"
   URLS=(
     "https://cdn.kernel.org/pub/linux/kernel/v${MAJOR}.x/${TARBALL}"
     "https://mirrors.edge.kernel.org/pub/linux/kernel/v${MAJOR}.x/${TARBALL}"
@@ -56,15 +55,13 @@ if [ ! -f "$TARBALL" ]; then
   [ "$ok" = 1 ] || { echo "[kernel] download failed" >&2; exit 1; }
 fi
 
-if [ ! -d "$SRC" ]; then
-  echo "[kernel $(TS)] extracting $TARBALL"
-  case "$TARBALL" in
-    *.tar.gz) tar -xzf "$TARBALL" ;;
-    *) tar -xJf "$TARBALL" ;;
-  esac
+TOP=$(tar -tf "$TARBALL" | head -n 1 | cut -d/ -f1)
+if [ ! -d "$TOP" ]; then
+  echo "[kernel $(TS)] extracting $TARBALL -> $TOP"
+  tar -xf "$TARBALL"
 fi
 
-cd "$SRC"
+cd "$TOP"
 
 echo "[kernel $(TS)] tinyconfig + fragment"
 make ARCH=arm64 CROSS_COMPILE="$CROSS" tinyconfig
